@@ -87,7 +87,9 @@ def supports_a3_mla(
     if not is_a3 or not is_draft:
         return False
     cfg = impl.vllm_config
-    if cfg.model_config.hf_config.model_type != "kimi_k31":
+    from vllm_ascend.utils import is_kimi_k3_dsa_model
+
+    if not is_kimi_k3_dsa_model(cfg.model_config.hf_config):
         return False
     spec = cfg.speculative_config
     if spec is None:

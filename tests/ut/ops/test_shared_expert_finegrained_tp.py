@@ -252,20 +252,22 @@ def test_reused_shared_group_is_destroyed_once(monkeypatch):
         parallel_state.get_shared_expert_tp_group()
 
 
-def test_kimi_k31_qkv_tp_uses_the_outer_model_type():
+@pytest.mark.parametrize("model_type", ["kimi_k31", "kimi_k32"])
+def test_kimi_k31_qkv_tp_uses_the_outer_model_type(model_type):
     vc = valid_config()
-    vc.model_config.hf_config = SimpleNamespace(model_type="kimi_k31")
+    vc.model_config.hf_config = SimpleNamespace(model_type=model_type)
     vc.model_config.hf_text_config = SimpleNamespace(model_type="kimi_linear", linear_attn_config={"num_heads": 4})
     config = FinegrainedTPConfig(qkv_iproj_tensor_parallel_size=2)
     config._validate_preconditions(vc)
     vc.model_config.hf_config.model_type = "kimi_k3"
-    with pytest.raises(ValueError, match="supports GLM-5.3-Flash and Kimi-K3.1 only"):
+    with pytest.raises(ValueError, match="supports GLM-5.3-Flash and Kimi-K3.1/K3.2 only"):
         config._validate_preconditions(vc)
 
 
-def test_gproj_tp_accepts_kimi_k31_with_kimi_linear_text_config():
+@pytest.mark.parametrize("model_type", ["kimi_k31", "kimi_k32"])
+def test_gproj_tp_accepts_kimi_k31_with_kimi_linear_text_config(model_type):
     vc = valid_config()
-    vc.model_config.hf_config = SimpleNamespace(model_type="kimi_k31")
+    vc.model_config.hf_config = SimpleNamespace(model_type=model_type)
     vc.model_config.hf_text_config = SimpleNamespace(model_type="kimi_linear")
     FinegrainedTPConfig(gproj_tensor_parallel_size=2)._validate_preconditions(vc)
 

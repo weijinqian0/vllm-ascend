@@ -63,9 +63,11 @@ from vllm_ascend.ops.triton.rope import rope_forward_triton_siso
 from vllm_ascend.ops.triton.sfa_indexer_store import store_indexer_key_scale
 from vllm_ascend.quantization.methods.kv_cache.turboquant import TURBOQUANT_CACHE_DTYPE
 from vllm_ascend.utils import (
+    KIMI_K3_DSA_MODEL_TYPES,
     _round_up,
     enable_sfa_dcp_replicated_indexer,
     enable_sfa_dcp_sharded_indexer,
+    is_kimi_k3_dsa_model,
     is_pd_decode_recompute_scheduler_enabled,
     vllm_version_is,
 )
@@ -483,7 +485,7 @@ class AscendSFAIndexerBackend(nn.Module, AttentionBackend):
 
         model_type = get_current_vllm_config().model_config.hf_config.model_type
         self.is_rope_neox_style = model_type not in ["glm_moe_dsa"]
-        self.use_torch_npu_lightning_indexer = model_type in ["glm_moe_dsa", "kimi_k31"]
+        self.use_torch_npu_lightning_indexer = model_type in ["glm_moe_dsa", *KIMI_K3_DSA_MODEL_TYPES]
 
         # Cache-write gathers for parallel layouts: PCP all-gathers every
         # non-replicated token across the CP group. Base layout is a no-op.
@@ -527,7 +529,7 @@ class AscendSFAIndexerBackend(nn.Module, AttentionBackend):
         self.register_buffer("q_hadamard", None, persistent=False)
         self.register_buffer("k_hadamard", None, persistent=False)
         hf_config = get_current_vllm_config().model_config.hf_config
-        self._is_kimi_k31 = hf_config.model_type == "kimi_k31" or getattr(type(hf_config), "is_kimi_k31", False)
+        self._is_kimi_k31 = is_kimi_k3_dsa_model(hf_config)
         self._q_stream: torch.npu.Stream | None = None
         self._fused_k_cache: Callable[..., None] | None = None
 

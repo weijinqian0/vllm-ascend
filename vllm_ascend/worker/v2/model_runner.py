@@ -125,6 +125,7 @@ from vllm_ascend.utils import (
     get_pcp_profile_num_tokens,
     is_c8_mxfp_kv_quant,
     is_deepseek_v41,
+    is_kimi_k3_dsa_architecture,
     lmhead_tp_enable,
     lmhead_tp_max_num_logits,
     lmhead_tp_pad_rows,
@@ -640,7 +641,7 @@ class NPUModelRunner(GPUModelRunner):
             and (
                 self.model_config.architecture == "DeepseekV41ForCausalLM"
                 or (
-                    self.model_config.architecture == "KimiK31ForConditionalGeneration"
+                    is_kimi_k3_dsa_architecture(self.model_config.architecture)
                     and enable_sfa_dcp_sharded_indexer(self.vllm_config)
                     and self.vllm_config.attention_config.indexer_kv_dtype == "fp8"
                 )
@@ -1562,8 +1563,8 @@ class NPUModelRunner(GPUModelRunner):
         use_flashmla = getattr(self.speculator, "use_flashmla", False)
         # Sharded SFA needs its device metadata producer. Unsharded FP8 SFA/LI
         # and KDA in local-TP decode read corrected lengths directly on device.
-        kimi_k31_device_lengths = (
-            self.model_config.architecture == "KimiK31ForConditionalGeneration"
+        kimi_k3_dsa_device_lengths = (
+            is_kimi_k3_dsa_architecture(self.model_config.architecture)
             and "K3DSparkModel" in draft_architectures
             and use_flashmla
             and (
@@ -1578,7 +1579,7 @@ class NPUModelRunner(GPUModelRunner):
                 )
             )
         )
-        if not kimi_k31_device_lengths and (
+        if not kimi_k3_dsa_device_lengths and (
             self.model_config.architecture
             not in (
                 "MiniMaxM3SparseForCausalLM",
@@ -1605,7 +1606,7 @@ class NPUModelRunner(GPUModelRunner):
             )
             and parallel_config.pipeline_parallel_size == 1
             and parallel_config.prefill_context_parallel_size == 1
-            and (parallel_config.decode_context_parallel_size == 1 or kimi_k31_device_lengths)
+            and (parallel_config.decode_context_parallel_size == 1 or kimi_k3_dsa_device_lengths)
             and not self.ascend_config.sparse_kv_offload_config.enabled
             and not spec.enable_adaptive_verification
         )

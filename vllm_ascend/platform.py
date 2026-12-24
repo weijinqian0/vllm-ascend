@@ -60,6 +60,8 @@ from vllm_ascend.utils import (
     bootstrap_custom_op_env,
     check_kv_extra_config,
     enable_sfa_dcp_replicated_indexer,
+    is_kimi_k3_dsa_architecture,
+    is_kimi_k3_dsa_model,
     is_moe_model,
     model_supports_dcp,
     model_uses_kpool_indexer,
@@ -698,13 +700,13 @@ class NPUPlatform(Platform):
 
         super()._align_hybrid_block_size(vllm_config, backend_cls)
 
-        if vllm_config.model_config.use_mla and vllm_config.model_config.hf_config.model_type == "kimi_k31":
+        if vllm_config.model_config.use_mla and is_kimi_k3_dsa_model(vllm_config.model_config.hf_config):
             from vllm_ascend.attention.utils import get_sfa_qsfa_packed_head_dim, get_tq_fused_slot_bytes
             from vllm_ascend.quantization.methods.kv_cache.turboquant import TURBOQUANT_CACHE_DTYPE
 
-            # Keep the upstream token/checkpoint block sizes. K3.1's packed
-            # main page includes RoPE and scale bytes that the generic MLA
-            # page calculation above does not account for.
+            # Keep the upstream token/checkpoint block sizes. Kimi K3.1/K3.2's
+            # packed main page includes RoPE and scale bytes that the generic
+            # MLA page calculation above does not account for.
             # Recurrent states overlay this page; the indexer and draft keep
             # their independently sized physical regions.
             cache_config = vllm_config.cache_config
@@ -1938,7 +1940,7 @@ def _downgrade_swa_bounded_replay(vllm_config: VllmConfig, ascend_config) -> Non
 def _uses_kimi_fp8_mooncake(vllm_config: VllmConfig) -> bool:
     transfer_config = vllm_config.kv_transfer_config
     return (
-        getattr(vllm_config.model_config, "architecture", None) == "KimiK31ForConditionalGeneration"
+        is_kimi_k3_dsa_architecture(getattr(vllm_config.model_config, "architecture", None))
         and vllm_config.cache_config.cache_dtype == "fp8"
         and transfer_config is not None
         and transfer_config.kv_connector in ("MooncakeConnectorV2", "MooncakePullConnector")

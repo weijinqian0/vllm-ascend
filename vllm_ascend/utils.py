@@ -243,9 +243,33 @@ def normalize_deepseek_v41_config(hf_config: Any) -> Any:
     return hf_config
 
 
+# Kimi K3.1 and K3.2 share the hybrid KDA + nested DSA config schema.
+KIMI_K3_DSA_MODEL_TYPES = ("kimi_k31", "kimi_k32")
+KIMI_K3_DSA_ARCHITECTURES = ("KimiK31ForConditionalGeneration", "KimiK32ForConditionalGeneration")
+
+
+def is_kimi_k3_dsa_model(config: Any | None) -> bool:
+    """Return True for Kimi K3.1/K3.2 configs carrying the nested DSA schema.
+
+    Both the multimodal wrapper config and the inner text config are accepted:
+    the wrapper declares its own ``model_type``, while the inner text config
+    keeps the ``kimi_linear`` model type and carries the class-level
+    ``is_kimi_k31`` marker.
+    """
+    if config is None:
+        return False
+    return getattr(config, "model_type", None) in KIMI_K3_DSA_MODEL_TYPES or bool(
+        getattr(type(config), "is_kimi_k31", False)
+    )
+
+
+def is_kimi_k3_dsa_architecture(architecture: str | None) -> bool:
+    return architecture in KIMI_K3_DSA_ARCHITECTURES
+
+
 def model_uses_kimi_kda(model_config: Any | None) -> bool:
     text = getattr(model_config, "hf_text_config", None)
-    return getattr(text, "model_type", None) in ("kimi_linear", "kimi_k31") and bool(
+    return getattr(text, "model_type", None) in ("kimi_linear", *KIMI_K3_DSA_MODEL_TYPES) and bool(
         getattr(text, "linear_attn_config", None)
     )
 
@@ -303,7 +327,7 @@ def enable_sfa_dcp_sharded_indexer(vllm_config: VllmConfig | None = None) -> boo
     text = vllm_config.model_config.hf_text_config
     return enable_sfa_dcp_replicated_indexer(vllm_config) and getattr(text, "model_type", None) in (
         "kimi_linear",
-        "kimi_k31",
+        *KIMI_K3_DSA_MODEL_TYPES,
     )
 
 

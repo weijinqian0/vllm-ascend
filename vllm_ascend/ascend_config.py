@@ -1534,10 +1534,10 @@ class FinegrainedTPConfig:
 
         vc = vllm_config
         enabled_configs = []
-        from vllm_ascend.utils import model_uses_kimi_kda
+        from vllm_ascend.utils import is_kimi_k3_dsa_model, model_uses_kimi_kda
 
-        if self.gproj_tensor_parallel_size > 1 and getattr(vc.model_config.hf_config, "model_type", None) != "kimi_k31":
-            raise ValueError("gproj_tensor_parallel_size > 1 is supported only on Kimi K3.1 Pro.")
+        if self.gproj_tensor_parallel_size > 1 and not is_kimi_k3_dsa_model(vc.model_config.hf_config):
+            raise ValueError("gproj_tensor_parallel_size > 1 is supported only on Kimi K3.1/K3.2.")
 
         kimi_kda_qkv_iproj_tp = self.qkv_iproj_tensor_parallel_size > 1 and model_uses_kimi_kda(vc.model_config)
         kimi_projection_tp = self.gproj_tensor_parallel_size > 1 or kimi_kda_qkv_iproj_tp
@@ -1556,8 +1556,8 @@ class FinegrainedTPConfig:
             if getattr(text_config, "model_type", None) in ("glm5_next", "glm5_next_text"):
                 if text_config.linear_num_heads % self.qkv_iproj_tensor_parallel_size:
                     raise ValueError("qkv_iproj_tensor_parallel_size must divide the KDA head count.")
-            elif vc.model_config.hf_config.model_type != "kimi_k31":
-                raise ValueError("QKV input projection TP currently supports GLM-5.3-Flash and Kimi-K3.1 only.")
+            elif not is_kimi_k3_dsa_model(vc.model_config.hf_config):
+                raise ValueError("QKV input projection TP currently supports GLM-5.3-Flash and Kimi-K3.1/K3.2 only.")
             enabled_configs.append(f"qkv_iproj_tensor_parallel_size={self.qkv_iproj_tensor_parallel_size}")
         if kimi_projection_tp or shared_tp:
             parallel = vc.parallel_config

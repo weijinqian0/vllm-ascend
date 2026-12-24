@@ -10,6 +10,7 @@ from vllm.transformers_utils.processors.kimi_k25_vision_fused import KimiK25Fuse
 from vllm.transformers_utils.repo_utils import get_hf_file_to_dict
 
 from vllm_ascend.ops.triton.kimi_pixel_norm import _KIMI_PIXEL_NORM_KERNEL
+from vllm_ascend.utils import KIMI_K3_DSA_ARCHITECTURES, KIMI_K3_DSA_MODEL_TYPES
 
 
 class KimiPixelNormLut(nn.Module):
@@ -64,11 +65,11 @@ def build_kimi_pixel_norm(model_config, vision_tower: nn.Module) -> KimiPixelNor
     if not model_config.multimodal_config.mm_device_do_normalize or isinstance(vision_tower, StageMissingLayer):
         return None
     hf_config = model_config.hf_config
-    if hf_config.model_type not in ("kimi_k3", "kimi_k31") or not any(
-        architecture in ("KimiK3ForConditionalGeneration", "KimiK31ForConditionalGeneration")
+    if hf_config.model_type not in ("kimi_k3", *KIMI_K3_DSA_MODEL_TYPES) or not any(
+        architecture in ("KimiK3ForConditionalGeneration", *KIMI_K3_DSA_ARCHITECTURES)
         for architecture in hf_config.architectures
     ):
-        raise ValueError("device pixel normalization is limited to Kimi-K3/K3.1")
+        raise ValueError("device pixel normalization is limited to Kimi-K3/K3.1/K3.2")
     config = get_processor_config(model_config.model, revision=model_config.revision)
     config = config.get("image_processor", config)
     if "media_proc_cfg" not in config:

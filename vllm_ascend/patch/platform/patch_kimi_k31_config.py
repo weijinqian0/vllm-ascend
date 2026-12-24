@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-"""Expose Kimi K3.1's nested DSA schema through the existing Kimi config."""
+"""Expose Kimi K3.1/K3.2's nested DSA schema through the existing Kimi config."""
 
 from vllm.config import VllmConfig
 from vllm.model_executor.models.config import (
@@ -23,7 +23,12 @@ class AscendKimiModelConfig(KimiK3ForConditionalGenerationConfig):
         VerifyAndUpdateConfig.verify_and_update_config(vllm_config)
 
 
-for architecture in ("KimiK3ForConditionalGeneration", "KimiK3MTPModel", "KimiK31ForConditionalGeneration"):
+for architecture in (
+    "KimiK3ForConditionalGeneration",
+    "KimiK3MTPModel",
+    "KimiK31ForConditionalGeneration",
+    "KimiK32ForConditionalGeneration",
+):
     MODELS_CONFIG_MAP[architecture] = AscendKimiModelConfig
 
 
@@ -44,7 +49,7 @@ class KimiK31TextConfig(KimiLinearConfig):
         self.index_topk_freq = dsa_config.get("index_topk_freq", 1)
         self.index_skip_topk_offset = dsa_config.get("index_skip_topk_offset", 1)
         if dsa_config.get("index_k_norm_type", "layernorm") != "layernorm":
-            raise ValueError("Kimi K3.1 DSA requires a LayerNorm indexer key projection")
+            raise ValueError("Kimi K3.1/K3.2 DSA requires a LayerNorm indexer key projection")
         if not 0 <= self.index_rope_dim <= self.index_head_dim:
             raise ValueError("DSA index_rope_dim must be within the indexer head dimension")
         dsa_layers = set(dsa_config["dsa_layers"])
@@ -52,9 +57,9 @@ class KimiK31TextConfig(KimiLinearConfig):
             raise ValueError("DSA layer indices are one-based and must be inside the backbone")
         if self.linear_attn_config is not None:
             if dsa_layers != set(self.linear_attn_config["full_attn_layers"]):
-                raise ValueError("Kimi K3.1 DSA layers must match the full attention layers")
+                raise ValueError("Kimi K3.1/K3.2 DSA layers must match the full attention layers")
             if dsa_layers.intersection(self.linear_attn_config["kda_layers"]):
-                raise ValueError("Kimi K3.1 KDA and DSA layers must be disjoint")
+                raise ValueError("Kimi K3.1/K3.2 KDA and DSA layers must be disjoint")
 
     def is_dsa_layer(self, layer_idx: int) -> bool:
         return super().is_dsa_layer(layer_idx)
@@ -69,4 +74,18 @@ class KimiK31Config(KimiK3Config):
         super().__init__(text_config=text_config, **kwargs)
 
 
+class KimiK32TextConfig(KimiK31TextConfig):
+    """Kimi K3.2 keeps the K3.1 hybrid KDA + DSA text schema."""
+
+
+class KimiK32Config(KimiK31Config):
+    model_type = "kimi_k32"
+
+    def __init__(self, text_config=None, **kwargs):
+        if isinstance(text_config, dict):
+            text_config = KimiK32TextConfig(**text_config)
+        super().__init__(text_config=text_config, **kwargs)
+
+
 _CONFIG_REGISTRY["kimi_k31"] = KimiK31Config
+_CONFIG_REGISTRY["kimi_k32"] = KimiK32Config

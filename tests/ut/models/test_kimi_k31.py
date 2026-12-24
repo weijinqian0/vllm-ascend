@@ -19,8 +19,15 @@ from vllm_ascend.attention.sfa_v1 import AscendSFAImpl, PreprocessType
 from vllm_ascend.models import register_model
 from vllm_ascend.models.kimi_k3.kimi_k3 import AscendKimiMLAAttention
 from vllm_ascend.ops import rotary_embedding
-from vllm_ascend.patch.platform.patch_kimi_k31_config import AscendKimiModelConfig, KimiK31Config, KimiK31TextConfig
+from vllm_ascend.patch.platform.patch_kimi_k31_config import (
+    AscendKimiModelConfig,
+    KimiK31Config,
+    KimiK31TextConfig,
+    KimiK32Config,
+    KimiK32TextConfig,
+)
 from vllm_ascend.quantization.methods import AscendW8A8MXFP8DynamicLinearMethod
+from vllm_ascend.utils import is_kimi_k3_dsa_architecture, is_kimi_k3_dsa_model
 
 
 def text_config(**changes):
@@ -40,10 +47,18 @@ def text_config(**changes):
     return config
 
 
-def test_nested_dsa_config_roundtrip_and_layer_numbering():
-    config = KimiK31Config(text_config=text_config())
+@pytest.mark.parametrize(
+    "config_cls,text_cls,model_type",
+    [
+        (KimiK31Config, KimiK31TextConfig, "kimi_k31"),
+        (KimiK32Config, KimiK32TextConfig, "kimi_k32"),
+    ],
+)
+def test_nested_dsa_config_roundtrip_and_layer_numbering(config_cls, text_cls, model_type):
+    config = config_cls(text_config=text_config())
+    assert config.model_type == model_type
     text = config.text_config
-    assert isinstance(text, KimiK31TextConfig)
+    assert isinstance(text, text_cls)
     assert text.index_n_heads == 32
     assert text.index_topk == 2048
     assert text.index_rope_dim == 0
@@ -51,9 +66,26 @@ def test_nested_dsa_config_roundtrip_and_layer_numbering():
     assert not text.is_dsa_layer(0)
     assert text.is_dsa_layer(3)
     assert text.is_dsa_layer(4)
-    restored = KimiK31Config(**config.to_dict())
+    restored = config_cls(**config.to_dict())
+    assert isinstance(restored.text_config, text_cls)
     assert restored.text_config.dsa_config == text.dsa_config
     assert restored.text_config.is_dsa_layer(4)
+    assert is_kimi_k3_dsa_model(config)
+    assert is_kimi_k3_dsa_model(text)
+
+
+def test_kimi_k32_registers_config_and_architecture(monkeypatch):
+    from vllm import ModelRegistry
+    from vllm.transformers_utils.config import _CONFIG_REGISTRY
+
+    assert _CONFIG_REGISTRY["kimi_k32"] is KimiK32Config
+    monkeypatch.setattr(ModelRegistry, "models", ModelRegistry.models.copy())
+    register_model()
+    assert "KimiK32ForConditionalGeneration" in ModelRegistry.models
+    assert is_kimi_k3_dsa_architecture("KimiK32ForConditionalGeneration")
+    assert is_kimi_k3_dsa_architecture("KimiK31ForConditionalGeneration")
+    assert not is_kimi_k3_dsa_architecture("KimiK3ForConditionalGeneration")
+    assert not is_kimi_k3_dsa_model(SimpleNamespace(model_type="kimi_linear"))
 
 
 @pytest.mark.parametrize("method", ["dspark", "eagle3", "mtp"])
@@ -65,7 +97,16 @@ def test_nested_dsa_config_roundtrip_and_layer_numbering():
         ("fp8", "fp8", AttentionBackendEnum.CUSTOM),
     ],
 )
-def test_kimi_dsa_config_preserves_ascend_cache_and_draft_selection(method, target_dtype, draft_dtype, backend):
+@pytest.mark.parametrize(
+    "architecture,config_cls",
+    [
+        ("KimiK31ForConditionalGeneration", KimiK31Config),
+        ("KimiK32ForConditionalGeneration", KimiK32Config),
+    ],
+)
+def test_kimi_dsa_config_preserves_ascend_cache_and_draft_selection(
+    method, target_dtype, draft_dtype, backend, architecture, config_cls
+):
     spec = SimpleNamespace(
         method=method,
         attention_backend=backend,
@@ -73,12 +114,12 @@ def test_kimi_dsa_config_preserves_ascend_cache_and_draft_selection(method, targ
         draft_model_config=SimpleNamespace(hf_text_config=SimpleNamespace(kv_lora_rank=512)),
     )
     config = SimpleNamespace(
-        model_config=SimpleNamespace(hf_config=KimiK31Config(text_config=text_config())),
+        model_config=SimpleNamespace(hf_config=config_cls(text_config=text_config())),
         cache_config=SimpleNamespace(cache_dtype=target_dtype),
         attention_config=SimpleNamespace(backend=backend),
         speculative_config=spec,
     )
-    verifier = MODELS_CONFIG_MAP.get("KimiK31ForConditionalGeneration", VerifyAndUpdateConfig)
+    verifier = MODELS_CONFIG_MAP.get(architecture, VerifyAndUpdateConfig)
     verifier.verify_and_update_config(config)
     assert config.cache_config.cache_dtype == target_dtype
     assert config.attention_config.backend is backend

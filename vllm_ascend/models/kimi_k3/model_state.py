@@ -5,6 +5,7 @@
 
 from typing import TYPE_CHECKING
 
+from vllm_ascend.utils import is_kimi_k3_dsa_architecture
 from vllm_ascend.worker.v2.model_states.mamba_hybrid import AscendMambaHybridModelState
 
 if TYPE_CHECKING:
@@ -20,7 +21,7 @@ class AscendKimiModelState(AscendMambaHybridModelState):
         spec = runner.speculative_config
         if (
             spec is None
-            or runner.model_config.architecture != "KimiK31ForConditionalGeneration"
+            or not is_kimi_k3_dsa_architecture(runner.model_config.architecture)
             or runner.parallel_config.pipeline_parallel_size != 1
             or runner.parallel_config.prefill_context_parallel_size != 1
             or runner.ascend_config.sparse_kv_offload_config.enabled

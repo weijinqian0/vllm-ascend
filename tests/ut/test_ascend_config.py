@@ -1644,7 +1644,7 @@ class TestSubconfigPydanticTypeValidation(TestBase):
             FinegrainedTPConfig(qkv_iproj_tensor_parallel_size=2)._validate_preconditions(vc)
         vc = deployment()
         vc.model_config.hf_text_config.model_type = "other"
-        with self.assertRaisesRegex(ValueError, "supports GLM-5.3-Flash and Kimi-K3.1 only"):
+        with self.assertRaisesRegex(ValueError, "supports GLM-5.3-Flash and Kimi-K3.1/K3.2 only"):
             FinegrainedTPConfig(qkv_iproj_tensor_parallel_size=2)._validate_preconditions(vc)
         for size in (0, 1):
             FinegrainedTPConfig(qkv_iproj_tensor_parallel_size=size)._validate_preconditions(vc)
@@ -1662,7 +1662,7 @@ class TestSubconfigPydanticTypeValidation(TestBase):
         for model_type in ("glm5_next", "kimi_linear", "other"):
             with self.subTest(model_type=model_type):
                 vc.model_config.hf_config = SimpleNamespace(model_type=model_type)
-                with self.assertRaisesRegex(ValueError, "supported only on Kimi K3.1 Pro"):
+                with self.assertRaisesRegex(ValueError, "supported only on Kimi K3.1/K3.2"):
                     FinegrainedTPConfig(gproj_tensor_parallel_size=2)._validate_preconditions(vc)
                 for size in (0, 1):
                     FinegrainedTPConfig(gproj_tensor_parallel_size=size)._validate_preconditions(vc)

@@ -1399,19 +1399,21 @@
 
 # ** File: platform/patch_kimi_k31_config.py **
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-#   1. `vllm.transformers_utils.config._CONFIG_REGISTRY["kimi_k31"]`
+#   1. `vllm.transformers_utils.config._CONFIG_REGISTRY["kimi_k31"]` and
+#      `["kimi_k32"]`
 #    Why:
-#       Expose the K3.1 config identity and Ascend DSA constraints. Native
-#       vLLM #66030 consumes a KimiLinearDSAConfig.
+#       Expose the K3.1/K3.2 config identities and Ascend DSA constraints.
+#       Native vLLM #66030 consumes a KimiLinearDSAConfig.
 #    How:
-#       Register the existing platform config subclass once and delegate the
+#       Register the existing platform config subclasses once and delegate the
 #       dataclass construction, layer lookup and serialization to native
 #       KimiLinearConfig.
 #    Related PR:
 #       https://github.com/vllm-project/vllm/pull/66030
 #    Future Plan:
-#       Remove this registration/subclass when native kimi_k31 registration
-#       provides the required config identity and Ascend DSA validation.
+#       Remove these registrations/subclasses when native kimi_k31 and
+#       kimi_k32 registration provides the required config identities and
+#       Ascend DSA validation.
 #   2. `vllm.model_executor.models.config.MODELS_CONFIG_MAP` Kimi entries
 #    Why:
 #       #66037 defaults Kimi DSA and MLA drafts to GPU cache/backend formats.

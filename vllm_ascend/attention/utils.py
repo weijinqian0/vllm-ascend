@@ -40,6 +40,7 @@ from vllm_ascend.ops.triton.attention_update import prepare_attention_update
 from vllm_ascend.utils import (
     _is_glm_model,
     get_ascend_config,
+    is_kimi_k3_dsa_model,
     is_pd_decode_recompute_scheduler_enabled,
 )
 
@@ -110,7 +111,7 @@ def use_component_major_mla_pd_layout(vllm_config: VllmConfig) -> bool:
     if getattr(vllm_config.kv_transfer_config, "kv_connector", None) != "MultiConnector":
         return True
     return (
-        vllm_config.model_config.hf_config.model_type == "kimi_k31"
+        is_kimi_k3_dsa_model(vllm_config.model_config.hf_config)
         and vllm_config.speculative_config is not None
         and vllm_config.speculative_config.method == "dspark"
         and vllm_config.parallel_config.pipeline_parallel_size == 1

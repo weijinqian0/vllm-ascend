@@ -62,6 +62,7 @@ _SPEC_PP_SUPPORT_BY_METHOD: Mapping[str, SpecPPSupport] = MappingProxyType(
                     "KimiK3ForCausalLM",
                     "KimiK3ForConditionalGeneration",
                     "KimiK31ForConditionalGeneration",
+                    "KimiK32ForConditionalGeneration",
                 }
             ),
             needs_aux_hidden_states=True,
